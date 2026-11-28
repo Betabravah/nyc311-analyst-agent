@@ -1,0 +1,34 @@
+version: 2
+
+sources:
+  - name: nyc_open_data
+    description: >
+      NYC 311 Service Requests (dataset erm2-nwe9) downloaded from NYC Open Data
+      by ingest/download_311.py. All columns arrive as text.
+    meta:
+      external_location: "read_parquet('{{ var('raw_parquet_glob') }}')"
+    tables:
+      - name: service_requests
+        description: One row per 311 service request, as published by the city.
+
+models:
+  - name: stg_nyc311__service_requests
+    description: >
+      Typed, trimmed and de-duplicated 311 service requests. One row per request.
+      Not exposed to the analyst agent; it reads the analytics schema only.
+    columns:
+      - name: request_id
+        description: The city's unique key for the service request.
+        tests: [unique, not_null]
+      - name: created_at
+        tests: [not_null]
+      - name: borough_name
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Bronx', 'Brooklyn', 'Manhattan', 'Queens', 'Staten Island', 'Unspecified']
+      - name: channel
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ONLINE', 'PHONE', 'MOBILE', 'OTHER', 'UNKNOWN']

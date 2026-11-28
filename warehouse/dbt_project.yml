@@ -1,0 +1,29 @@
+name: nyc311
+version: "1.0.0"
+config-version: 2
+profile: nyc311
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Glob of the monthly Parquet files written by ingest/download_311.py,
+  # relative to the warehouse/ directory (dbt is run from there).
+  raw_parquet_glob: "../data/raw/service_requests_*.parquet"
+
+models:
+  nyc311:
+    staging:
+      +schema: staging
+      +materialized: table
+    marts:
+      +schema: analytics
+      +materialized: table
+
+seeds:
+  nyc311:
+    +schema: staging

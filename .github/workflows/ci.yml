@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_eval:
+        description: "Also run the agent eval (downloads data, calls the model API)"
+        type: boolean
+        default: false
+      limit:
+        description: "Number of eval questions to run"
+        default: "25"
+
+jobs:
+  test:
+    # Unit tests use a synthetic warehouse and a scripted model: no data, no API key.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  eval:
+    # Costs API money, so it runs only when started by hand from the Actions tab.
+    # Needs the ANTHROPIC_API_KEY repository secret.
+    if: github.event_name == 'workflow_dispatch' && inputs.run_eval
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      NYC311_MODEL: ${{ vars.NYC311_MODEL || 'anthropic:claude-sonnet-5-5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[warehouse,dev]"
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: nyc311-raw-2026-05-to-2026-10
+      - run: python ingest/download_311.py
+      - run: cd warehouse && dbt build --profiles-dir .
+      - run: python evals/validate_gold.py
+      - run: python evals/run_eval.py --system agent --limit ${{ inputs.limit }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/

@@ -1,0 +1,21 @@
+# data is downloaded and built locally (make data, make warehouse)
+data/
+
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# dbt
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+warehouse/.user.yml
+logs/
+
+# smoke runs are not results
+evals/results/*__partial.json

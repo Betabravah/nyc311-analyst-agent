@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nyc311-analyst-agent"
+version = "0.1.0"
+description = "A text-to-SQL analyst agent over an NYC 311 warehouse, served through MCP, with an evaluation suite."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb>=1.1",
+    "mcp>=2,<3",
+    "sqlglot>=26",
+    "pyyaml>=6",
+    "python-dotenv>=1",
+    "anthropic>=1",
+    "openai>=1.40",
+]
+
+[project.optional-dependencies]
+warehouse = ["dbt-duckdb>=1.9"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+nyc311-agent = "analyst_agent.cli:main"
+nyc311-mcp = "analyst_agent.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,8 @@
+nyc311:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # Relative to warehouse/, where dbt is run. Override with NYC311_DBT_DB_PATH.
+      path: "{{ env_var('NYC311_DBT_DB_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4

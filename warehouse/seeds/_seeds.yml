@@ -1,0 +1,9 @@
+version: 2
+seeds:
+  - name: borough_population
+    description: Resident population of each NYC borough from the 2020 Decennial Census.
+    columns:
+      - name: borough_name
+        tests: [unique, not_null]
+      - name: population_2020
+        tests: [not_null]

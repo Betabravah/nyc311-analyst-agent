@@ -1,0 +1,1113 @@
+# Evaluation questions for the NYC 311 analyst agent.
+#
+# Each case has a question and a gold SQL query. The expected answer is whatever
+# the gold query returns against the current warehouse, so the suite stays valid
+# when the data window changes.
+#
+#   difficulty  easy   = one table or one simple join
+#               medium = joins, grouping, top-N, or a glossary definition
+#               hard   = several steps: windows, ratios of aggregates, CTEs
+#   glossary    true when the right answer depends on a definition in
+#               docs/metrics_glossary.md that a reader could not guess
+#   ordered     true when the question asks for a specific row order
+#
+# Gold queries return only the columns the question asks for. A prediction may
+# return extra columns and still be scored correct (see scoring.py).
+
+# ---------------------------------------------------------------- easy
+
+- id: q001
+  difficulty: easy
+  glossary: false
+  question: How many service requests are in the warehouse?
+  sql: select count(*) from fct_service_requests
+
+- id: q002
+  difficulty: easy
+  glossary: false
+  question: How many service requests were created in July 2026?
+  sql: select count(*) from fct_service_requests where created_date between date '2026-07-01' and date '2026-07-31'
+
+- id: q003
+  difficulty: easy
+  glossary: false
+  question: How many requests were submitted through the mobile channel?
+  sql: select count(*) from fct_service_requests where channel = 'MOBILE'
+
+- id: q004
+  difficulty: easy
+  glossary: false
+  question: How many distinct complaint types are there?
+  sql: select count(*) from dim_complaint_type
+
+- id: q005
+  difficulty: easy
+  glossary: false
+  question: How many city agencies appear in the data?
+  sql: select count(*) from dim_agency
+
+- id: q006
+  difficulty: easy
+  glossary: false
+  question: How many requests were created on July 4, 2026?
+  sql: select count(*) from fct_service_requests where created_date = date '2026-07-04'
+
+- id: q007
+  difficulty: easy
+  glossary: false
+  question: What are the earliest and latest request creation timestamps in the data?
+  sql: select min(created_at), max(created_at) from fct_service_requests
+
+- id: q008
+  difficulty: easy
+  glossary: false
+  question: How many requests have no ZIP code recorded?
+  sql: select count(*) from fct_service_requests where zip_code is null
+
+- id: q009
+  difficulty: easy
+  glossary: false
+  question: How many requests were handled by the NYPD?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'NYPD'
+
+- id: q010
+  difficulty: easy
+  glossary: false
+  question: What is the full name of the agency with the code DSNY?
+  sql: select agency_name from dim_agency where agency_code = 'DSNY'
+
+- id: q011
+  difficulty: easy
+  glossary: false
+  question: How many requests had the complaint type 'Illegal Parking'?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_type = 'Illegal Parking'
+
+- id: q012
+  difficulty: easy
+  glossary: false
+  question: How many requests were reported in Brooklyn?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name = 'Brooklyn'
+
+- id: q013
+  difficulty: easy
+  glossary: false
+  question: Which complaint category does the complaint type 'Rodent' belong to?
+  sql: select complaint_category from dim_complaint_type where complaint_type = 'Rodent'
+
+- id: q014
+  difficulty: easy
+  glossary: false
+  question: How many requests were created on a Saturday or Sunday?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    where d.is_weekend
+
+- id: q015
+  difficulty: easy
+  glossary: false
+  question: How many distinct ZIP codes appear in the requests?
+  sql: select count(distinct zip_code) from fct_service_requests
+
+- id: q016
+  difficulty: easy
+  glossary: false
+  question: What is the combined 2020 population of the five boroughs?
+  sql: select sum(population_2020) from dim_borough
+
+- id: q017
+  difficulty: easy
+  glossary: false
+  question: How many requests currently have the status 'In Progress'?
+  sql: select count(*) from fct_service_requests where status = 'In Progress'
+
+- id: q018
+  difficulty: easy
+  glossary: false
+  question: How many requests in Queens were submitted by phone?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name = 'Queens' and f.channel = 'PHONE'
+
+- id: q019
+  difficulty: easy
+  glossary: false
+  question: How many complaint types are in the 'Noise' category?
+  sql: select count(*) from dim_complaint_type where complaint_category = 'Noise'
+
+- id: q020
+  difficulty: easy
+  glossary: false
+  question: How many requests were created between 3:00 AM and 3:59 AM?
+  sql: select count(*) from fct_service_requests where created_hour = 3
+
+- id: q021
+  difficulty: easy
+  glossary: false
+  question: How many requests have the descriptor 'Loud Music/Party'?
+  sql: select count(*) from fct_service_requests where descriptor = 'Loud Music/Party'
+
+- id: q022
+  difficulty: easy
+  glossary: false
+  question: How many requests are missing a latitude?
+  sql: select count(*) from fct_service_requests where latitude is null
+
+- id: q023
+  difficulty: easy
+  glossary: false
+  question: How many requests did the Department of Transportation (DOT) receive in September 2026?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'DOT'
+      and f.created_date between date '2026-09-01' and date '2026-09-30'
+
+- id: q024
+  difficulty: easy
+  glossary: false
+  question: On which date were the most requests created?
+  sql: |
+    select created_date
+    from fct_service_requests
+    group by created_date
+    order by count(*) desc, created_date
+    limit 1
+
+- id: q025
+  difficulty: easy
+  glossary: false
+  question: How many 'HEAT/HOT WATER' requests were created in October 2026?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_type = 'HEAT/HOT WATER'
+      and f.created_date between date '2026-10-01' and date '2026-10-31'
+
+- id: q026
+  difficulty: easy
+  glossary: false
+  question: On how many distinct dates were requests created?
+  sql: select count(distinct created_date) from fct_service_requests
+
+- id: q027
+  difficulty: easy
+  glossary: false
+  question: How many requests were reported in community board '12 MANHATTAN'?
+  sql: select count(*) from fct_service_requests where community_board = '12 MANHATTAN'
+
+- id: q028
+  difficulty: easy
+  glossary: false
+  question: How many requests came through each channel? Return the channel and the count.
+  sql: select channel, count(*) from fct_service_requests group by channel
+
+- id: q029
+  difficulty: easy
+  glossary: false
+  question: How many requests were reported in ZIP code 11201?
+  sql: select count(*) from fct_service_requests where zip_code = '11201'
+
+- id: q030
+  difficulty: easy
+  glossary: false
+  question: How many requests were created in the summer season?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    where d.season = 'Summer'
+
+# ---------------------------------------------------------------- medium
+
+- id: q031
+  difficulty: medium
+  glossary: true
+  question: Which borough had the most service requests?
+  sql: |
+    select b.borough_name
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name
+    order by count(*) desc, b.borough_name
+    limit 1
+
+- id: q032
+  difficulty: medium
+  glossary: true
+  question: How many requests did each borough have? Return the borough and the count.
+  sql: |
+    select b.borough_name, count(*)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name
+
+- id: q033
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: What are the top 5 complaint types by number of requests? Return the complaint type and the count, largest first.
+  sql: |
+    select c.complaint_type, count(*) as requests
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    group by c.complaint_type
+    order by requests desc, c.complaint_type
+    limit 5
+
+- id: q034
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: Which 3 agencies received the most requests? Return the agency and the count, largest first.
+  sql: |
+    select a.agency_code, count(*) as requests
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    group by a.agency_code
+    order by requests desc, a.agency_code
+    limit 3
+
+- id: q035
+  difficulty: medium
+  glossary: true
+  question: How many noise complaints were there?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_category = 'Noise'
+
+- id: q036
+  difficulty: medium
+  glossary: true
+  question: Which borough had the most noise complaints this summer?
+  sql: |
+    select b.borough_name
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_borough b using (borough_id)
+    join dim_date d on f.created_date = d.date_day
+    where c.complaint_category = 'Noise'
+      and d.season = 'Summer'
+      and b.borough_name <> 'Unspecified'
+    group by b.borough_name
+    order by count(*) desc, b.borough_name
+    limit 1
+
+- id: q037
+  difficulty: medium
+  glossary: true
+  question: What is the overall closure rate?
+  sql: select round(100.0 * count(*) filter (where is_closed) / count(*), 1) from fct_service_requests
+
+- id: q038
+  difficulty: medium
+  glossary: true
+  question: What is the closure rate in each borough? Return the borough and the rate.
+  sql: |
+    select b.borough_name, round(100.0 * count(*) filter (where f.is_closed) / count(*), 1)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name
+
+- id: q039
+  difficulty: medium
+  glossary: true
+  question: What is the average resolution time, in hours, across all requests?
+  sql: select round(avg(resolution_hours), 1) from fct_service_requests
+
+- id: q040
+  difficulty: medium
+  glossary: true
+  question: What is the median resolution time, in hours, for NYPD requests?
+  sql: |
+    select round(median(f.resolution_hours), 1)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'NYPD'
+
+- id: q041
+  difficulty: medium
+  glossary: true
+  question: How long does HPD typically take to resolve a request, in days?
+  sql: |
+    select round(median(f.resolution_hours) / 24, 1)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'HPD'
+
+- id: q042
+  difficulty: medium
+  glossary: true
+  question: How many open requests are there?
+  sql: select count(*) from fct_service_requests where not is_closed
+
+- id: q043
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: Which 5 agencies have the largest backlog? Return the agency and its number of open requests, largest first.
+  sql: |
+    select a.agency_code, count(*) as open_requests
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where not f.is_closed
+    group by a.agency_code
+    order by open_requests desc, a.agency_code
+    limit 5
+
+- id: q044
+  difficulty: medium
+  glossary: true
+  question: What is the per-capita request rate in each borough? Return the borough and the rate.
+  sql: |
+    select b.borough_name, round(1000.0 * count(*) / b.population_2020, 1)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name, b.population_2020
+
+- id: q045
+  difficulty: medium
+  glossary: true
+  question: Which borough has the highest per-capita request rate?
+  sql: |
+    select b.borough_name
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name, b.population_2020
+    order by 1000.0 * count(*) / b.population_2020 desc, b.borough_name
+    limit 1
+
+- id: q046
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: How many requests were created by month? Return the month and the count.
+  sql: |
+    select d.month_name, count(*)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    group by d.month_name, d.month
+    order by d.month
+
+- id: q047
+  difficulty: medium
+  glossary: true
+  question: Which month had the most requests?
+  sql: |
+    select d.month_name
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    group by d.month_name, d.month
+    order by count(*) desc, d.month
+    limit 1
+
+- id: q048
+  difficulty: medium
+  glossary: true
+  question: What is the digital share of requests?
+  sql: select round(100.0 * count(*) filter (where channel in ('ONLINE', 'MOBILE')) / count(*), 1) from fct_service_requests
+
+- id: q049
+  difficulty: medium
+  glossary: true
+  question: How many night-time requests were there?
+  sql: select count(*) from fct_service_requests where created_hour >= 22 or created_hour < 6
+
+- id: q050
+  difficulty: medium
+  glossary: true
+  question: How many requests were created during business hours?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    where not d.is_weekend and f.created_hour between 9 and 16
+
+- id: q051
+  difficulty: medium
+  glossary: true
+  question: What is the same-day closure rate?
+  sql: |
+    select round(100.0 * count(*) filter (where is_closed and closed_date = created_date) / count(*), 1)
+    from fct_service_requests
+
+- id: q052
+  difficulty: medium
+  glossary: true
+  question: How many slow requests were there?
+  sql: select count(*) from fct_service_requests where resolution_hours > 168
+
+- id: q053
+  difficulty: medium
+  glossary: true
+  question: What is the slow-request rate for DOT?
+  sql: |
+    select round(100.0 * count(*) filter (where f.resolution_hours > 168) / count(*), 1)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'DOT' and f.resolution_hours is not null
+
+- id: q054
+  difficulty: medium
+  glossary: true
+  question: How many parking complaints were there?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_type in ('Illegal Parking', 'Blocked Driveway')
+
+- id: q055
+  difficulty: medium
+  glossary: true
+  question: How many housing complaints were reported in the Bronx?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_borough b using (borough_id)
+    where c.complaint_category = 'Housing & Buildings' and b.borough_name = 'Bronx'
+
+- id: q056
+  difficulty: medium
+  glossary: true
+  question: How many heat complaints were there in each borough in October 2026? Return the borough and the count.
+  sql: |
+    select b.borough_name, count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_borough b using (borough_id)
+    where c.complaint_type = 'HEAT/HOT WATER'
+      and f.created_date between date '2026-10-01' and date '2026-10-31'
+      and b.borough_name <> 'Unspecified'
+    group by b.borough_name
+
+- id: q057
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: Which 5 ZIP codes had the most requests? Return the ZIP code and the count, largest first.
+  sql: |
+    select zip_code, count(*) as requests
+    from fct_service_requests
+    where zip_code is not null
+    group by zip_code
+    order by requests desc, zip_code
+    limit 5
+
+- id: q058
+  difficulty: medium
+  glossary: false
+  ordered: true
+  question: For the complaint type 'Noise - Residential', what are the 3 most common descriptors? Return the descriptor and the count, largest first.
+  sql: |
+    select f.descriptor, count(*) as requests
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_type = 'Noise - Residential' and f.descriptor is not null
+    group by f.descriptor
+    order by requests desc, f.descriptor
+    limit 3
+
+- id: q059
+  difficulty: medium
+  glossary: false
+  question: How many requests were created on each day of the week? Return the day name and the count.
+  sql: |
+    select d.day_name, count(*)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    group by d.day_name
+
+- id: q060
+  difficulty: medium
+  glossary: true
+  question: On which day of the week are noise complaints most common? Return the day name.
+  sql: |
+    select d.day_name
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_date d on f.created_date = d.date_day
+    where c.complaint_category = 'Noise'
+    group by d.day_name
+    order by count(*) desc, d.day_name
+    limit 1
+
+- id: q061
+  difficulty: medium
+  glossary: false
+  question: On average, how many requests were created per day?
+  sql: select round(count(*) * 1.0 / count(distinct created_date), 1) from fct_service_requests
+
+- id: q062
+  difficulty: medium
+  glossary: false
+  question: How many requests were created on weekends and how many on weekdays? Return one row with the weekend count and the weekday count.
+  sql: |
+    select
+        count(*) filter (where d.is_weekend),
+        count(*) filter (where not d.is_weekend)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+
+- id: q063
+  difficulty: medium
+  glossary: false
+  ordered: true
+  question: Rank the complaint categories by number of requests. Return the category and the count, largest first.
+  sql: |
+    select c.complaint_category, count(*) as requests
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    group by c.complaint_category
+    order by requests desc, c.complaint_category
+
+- id: q064
+  difficulty: medium
+  glossary: false
+  question: Which complaint category is the largest in Manhattan?
+  sql: |
+    select c.complaint_category
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_borough b using (borough_id)
+    where b.borough_name = 'Manhattan'
+    group by c.complaint_category
+    order by count(*) desc, c.complaint_category
+    limit 1
+
+- id: q065
+  difficulty: medium
+  glossary: false
+  question: Which agency handles the largest number of distinct complaint types?
+  sql: |
+    select a.agency_code
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    group by a.agency_code
+    order by count(distinct f.complaint_type_id) desc, a.agency_code
+    limit 1
+
+- id: q066
+  difficulty: medium
+  glossary: true
+  question: Which agencies handle noise complaints, and how many did each receive? Return the agency and the count.
+  sql: |
+    select a.agency_code, count(*)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_category = 'Noise'
+    group by a.agency_code
+
+- id: q067
+  difficulty: medium
+  glossary: false
+  question: What percentage of requests have no borough recorded?
+  sql: |
+    select round(100.0 * count(*) filter (where b.borough_name = 'Unspecified') / count(*), 1)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+
+- id: q068
+  difficulty: medium
+  glossary: false
+  question: At which hour of the day are the most requests created? Return the hour as a number from 0 to 23.
+  sql: |
+    select created_hour
+    from fct_service_requests
+    group by created_hour
+    order by count(*) desc, created_hour
+    limit 1
+
+- id: q069
+  difficulty: medium
+  glossary: true
+  question: At which hour of the day are the most noise complaints created? Return the hour as a number from 0 to 23.
+  sql: |
+    select f.created_hour
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_category = 'Noise'
+    group by f.created_hour
+    order by count(*) desc, f.created_hour
+    limit 1
+
+- id: q070
+  difficulty: medium
+  glossary: false
+  question: How many requests were closed during August 2026, regardless of when they were created?
+  sql: |
+    select count(*)
+    from fct_service_requests
+    where is_closed and closed_date between date '2026-08-01' and date '2026-08-31'
+
+- id: q071
+  difficulty: medium
+  glossary: true
+  question: What is the average resolution time in hours for each channel? Return the channel and the average.
+  sql: select channel, round(avg(resolution_hours), 1) from fct_service_requests group by channel
+
+- id: q072
+  difficulty: medium
+  glossary: false
+  question: How many 'Illegal Fireworks' requests were created on July 4, 2026?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_type = 'Illegal Fireworks' and f.created_date = date '2026-07-04'
+
+- id: q073
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: Which 3 community boards had the most requests? Return the community board and the count, largest first.
+  sql: |
+    select community_board, count(*) as requests
+    from fct_service_requests
+    where community_board is not null
+    group by community_board
+    order by requests desc, community_board
+    limit 3
+
+- id: q074
+  difficulty: medium
+  glossary: false
+  question: How many distinct complaint types were reported in Staten Island?
+  sql: |
+    select count(distinct f.complaint_type_id)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    where b.borough_name = 'Staten Island'
+
+- id: q075
+  difficulty: medium
+  glossary: true
+  question: What is the longest resolution time of any request, in days?
+  sql: select round(max(resolution_hours) / 24, 1) from fct_service_requests
+
+- id: q076
+  difficulty: medium
+  glossary: true
+  ordered: true
+  question: What are the top 3 complaint types in Brooklyn? Return the complaint type and the count, largest first.
+  sql: |
+    select c.complaint_type, count(*) as requests
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_borough b using (borough_id)
+    where b.borough_name = 'Brooklyn'
+    group by c.complaint_type
+    order by requests desc, c.complaint_type
+    limit 3
+
+- id: q077
+  difficulty: medium
+  glossary: true
+  question: How many requests were created in the week that started on Monday, July 6, 2026?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    where d.week_start = date '2026-07-06'
+
+- id: q078
+  difficulty: medium
+  glossary: true
+  question: Which week had the most requests? Return the date the week started.
+  sql: |
+    select d.week_start
+    from fct_service_requests f
+    join dim_date d on f.created_date = d.date_day
+    group by d.week_start
+    order by count(*) desc, d.week_start
+    limit 1
+
+- id: q079
+  difficulty: medium
+  glossary: true
+  question: What is the closure rate for requests submitted through the mobile channel?
+  sql: |
+    select round(100.0 * count(*) filter (where is_closed) / count(*), 1)
+    from fct_service_requests
+    where channel = 'MOBILE'
+
+- id: q080
+  difficulty: medium
+  glossary: true
+  question: How many noise complaints were created at night-time on weekends?
+  sql: |
+    select count(*)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_date d on f.created_date = d.date_day
+    where c.complaint_category = 'Noise'
+      and d.is_weekend
+      and (f.created_hour >= 22 or f.created_hour < 6)
+
+# ---------------------------------------------------------------- hard
+
+- id: q081
+  difficulty: hard
+  glossary: true
+  question: What is the most common complaint type in each borough? Return the borough and the complaint type.
+  sql: |
+    with counts as (
+        select b.borough_name, c.complaint_type, count(*) as requests
+        from fct_service_requests f
+        join dim_borough b using (borough_id)
+        join dim_complaint_type c using (complaint_type_id)
+        where b.borough_name <> 'Unspecified'
+        group by b.borough_name, c.complaint_type
+    )
+    select borough_name, complaint_type
+    from counts
+    qualify row_number() over (partition by borough_name order by requests desc, complaint_type) = 1
+
+- id: q082
+  difficulty: hard
+  glossary: true
+  ordered: true
+  question: What was the month-over-month percentage change in request volume for June through October? Return the month and the percentage change, in calendar order.
+  sql: |
+    with monthly as (
+        select d.month, d.month_name, count(*) as requests
+        from fct_service_requests f
+        join dim_date d on f.created_date = d.date_day
+        group by d.month, d.month_name
+    ),
+    changes as (
+        select
+            month,
+            month_name,
+            round(100.0 * (requests - lag(requests) over (order by month)) / lag(requests) over (order by month), 1) as pct_change
+        from monthly
+    )
+    select month_name, pct_change
+    from changes
+    where pct_change is not null
+    order by month
+
+- id: q083
+  difficulty: hard
+  glossary: true
+  question: Among complaint types with at least 1,000 closed requests that have a resolution time, which has the longest median resolution time?
+  sql: |
+    select c.complaint_type
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where f.resolution_hours is not null
+    group by c.complaint_type
+    having count(*) >= 1000
+    order by median(f.resolution_hours) desc, c.complaint_type
+    limit 1
+
+- id: q084
+  difficulty: hard
+  glossary: true
+  ordered: true
+  question: Among complaint types with at least 1,000 closed requests that have a resolution time, which 5 are resolved fastest by median resolution time? Return the complaint type and the median in hours, fastest first.
+  sql: |
+    select c.complaint_type, round(median(f.resolution_hours), 1) as median_hours
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where f.resolution_hours is not null
+    group by c.complaint_type
+    having count(*) >= 1000
+    order by median(f.resolution_hours), c.complaint_type
+    limit 5
+
+- id: q085
+  difficulty: hard
+  glossary: true
+  question: What percentage of each borough's requests are noise complaints? Return the borough and the percentage.
+  sql: |
+    select
+        b.borough_name,
+        round(100.0 * count(*) filter (where c.complaint_category = 'Noise') / count(*), 1)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    join dim_complaint_type c using (complaint_type_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name
+
+- id: q086
+  difficulty: hard
+  glossary: true
+  question: In which borough do noise complaints make up the largest share of requests?
+  sql: |
+    select b.borough_name
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    join dim_complaint_type c using (complaint_type_id)
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name
+    order by 1.0 * count(*) filter (where c.complaint_category = 'Noise') / count(*) desc, b.borough_name
+    limit 1
+
+- id: q087
+  difficulty: hard
+  glossary: true
+  question: Among agencies with at least 10,000 requests, which has the lowest closure rate? Return the agency and the rate.
+  sql: |
+    select a.agency_code, round(100.0 * count(*) filter (where f.is_closed) / count(*), 1) as closure_rate
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    group by a.agency_code
+    having count(*) >= 10000
+    order by 1.0 * count(*) filter (where f.is_closed) / count(*), a.agency_code
+    limit 1
+
+- id: q088
+  difficulty: hard
+  glossary: true
+  question: How many more requests are created on an average weekday than on an average weekend day?
+  sql: |
+    with daily as (
+        select d.date_day, d.is_weekend, count(*) as requests
+        from fct_service_requests f
+        join dim_date d on f.created_date = d.date_day
+        group by d.date_day, d.is_weekend
+    )
+    select round(avg(requests) filter (where not is_weekend) - avg(requests) filter (where is_weekend), 1)
+    from daily
+
+- id: q089
+  difficulty: hard
+  glossary: true
+  question: Which single day had the most noise complaints, and how many were there? Return the date and the count.
+  sql: |
+    select f.created_date, count(*) as requests
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_category = 'Noise'
+    group by f.created_date
+    order by requests desc, f.created_date
+    limit 1
+
+- id: q090
+  difficulty: hard
+  glossary: false
+  question: On how many days were more than 12,000 requests created?
+  sql: |
+    select count(*)
+    from (
+        select created_date
+        from fct_service_requests
+        group by created_date
+        having count(*) > 12000
+    )
+
+- id: q091
+  difficulty: hard
+  glossary: true
+  question: What was the per-capita rate of noise complaints in each borough this summer? Return the borough and the rate.
+  sql: |
+    select b.borough_name, round(1000.0 * count(*) / b.population_2020, 1)
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_date d on f.created_date = d.date_day
+    where c.complaint_category = 'Noise'
+      and d.season = 'Summer'
+      and b.borough_name <> 'Unspecified'
+    group by b.borough_name, b.population_2020
+
+- id: q092
+  difficulty: hard
+  glossary: true
+  question: Which ZIP code had the most heat complaints?
+  sql: |
+    select f.zip_code
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_type = 'HEAT/HOT WATER' and f.zip_code is not null
+    group by f.zip_code
+    order by count(*) desc, f.zip_code
+    limit 1
+
+- id: q093
+  difficulty: hard
+  glossary: true
+  question: What percentage of noise complaints are created at night-time?
+  sql: |
+    select round(100.0 * count(*) filter (where f.created_hour >= 22 or f.created_hour < 6) / count(*), 1)
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_category = 'Noise'
+
+- id: q094
+  difficulty: hard
+  glossary: true
+  question: Among the 10 complaint types with the most requests, which has the lowest closure rate?
+  sql: |
+    with top_types as (
+        select complaint_type_id
+        from fct_service_requests
+        group by complaint_type_id
+        order by count(*) desc, complaint_type_id
+        limit 10
+    )
+    select c.complaint_type
+    from fct_service_requests f
+    join top_types t using (complaint_type_id)
+    join dim_complaint_type c using (complaint_type_id)
+    group by c.complaint_type
+    order by 1.0 * count(*) filter (where f.is_closed) / count(*), c.complaint_type
+    limit 1
+
+- id: q095
+  difficulty: hard
+  glossary: false
+  question: How many ZIP codes had more than 10,000 requests?
+  sql: |
+    select count(*)
+    from (
+        select zip_code
+        from fct_service_requests
+        where zip_code is not null
+        group by zip_code
+        having count(*) > 10000
+    )
+
+- id: q096
+  difficulty: hard
+  glossary: false
+  question: Which complaint type grew the most in number of requests from May 2026 to October 2026? Return the complaint type and the increase.
+  sql: |
+    select
+        c.complaint_type,
+        count(*) filter (where d.month = 10) - count(*) filter (where d.month = 5) as increase
+    from fct_service_requests f
+    join dim_complaint_type c using (complaint_type_id)
+    join dim_date d on f.created_date = d.date_day
+    group by c.complaint_type
+    order by increase desc, c.complaint_type
+    limit 1
+
+- id: q097
+  difficulty: hard
+  glossary: true
+  question: What percentage of NYPD's closed requests with a known resolution time were resolved within one hour?
+  sql: |
+    select round(100.0 * count(*) filter (where f.resolution_hours <= 1) / count(*), 1)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'NYPD' and f.resolution_hours is not null
+
+- id: q098
+  difficulty: hard
+  glossary: true
+  question: What is the 90th percentile resolution time, in hours, for DSNY requests?
+  sql: |
+    select round(quantile_cont(f.resolution_hours, 0.9), 1)
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    where a.agency_code = 'DSNY'
+
+- id: q099
+  difficulty: hard
+  glossary: true
+  ordered: true
+  question: Rank the boroughs by median resolution time for housing complaints. Return the borough and the median in hours, slowest first.
+  sql: |
+    select b.borough_name, round(median(f.resolution_hours), 1) as median_hours
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    join dim_complaint_type c using (complaint_type_id)
+    where c.complaint_category = 'Housing & Buildings'
+      and b.borough_name <> 'Unspecified'
+    group by b.borough_name
+    order by median(f.resolution_hours) desc, b.borough_name
+
+- id: q100
+  difficulty: hard
+  glossary: true
+  question: What percentage of all requests does the single most common complaint type account for?
+  sql: |
+    select round(100.0 * max(requests) / sum(requests), 1)
+    from (
+        select complaint_type_id, count(*) as requests
+        from fct_service_requests
+        group by complaint_type_id
+    )
+
+- id: q101
+  difficulty: hard
+  glossary: true
+  question: Among agencies with at least 10,000 requests, which has the highest same-day closure rate?
+  sql: |
+    select a.agency_code
+    from fct_service_requests f
+    join dim_agency a using (agency_id)
+    group by a.agency_code
+    having count(*) >= 10000
+    order by 1.0 * count(*) filter (where f.is_closed and f.closed_date = f.created_date) / count(*) desc, a.agency_code
+    limit 1
+
+- id: q102
+  difficulty: hard
+  glossary: true
+  question: Which combination of borough and month had the most requests? Return the borough and the month.
+  sql: |
+    select b.borough_name, d.month_name
+    from fct_service_requests f
+    join dim_borough b using (borough_id)
+    join dim_date d on f.created_date = d.date_day
+    where b.borough_name <> 'Unspecified'
+    group by b.borough_name, d.month_name, d.month
+    order by count(*) desc, b.borough_name, d.month
+    limit 1
+
+- id: q103
+  difficulty: hard
+  glossary: false
+  question: How many complaint types have fewer than 10 requests?
+  sql: |
+    select count(*)
+    from (
+        select complaint_type_id
+        from fct_service_requests
+        group by complaint_type_id
+        having count(*) < 10
+    )
+
+- id: q104
+  difficulty: hard
+  glossary: false
+  question: What is the most common complaint category for each channel? Return the channel and the category.
+  sql: |
+    with counts as (
+        select f.channel, c.complaint_category, count(*) as requests
+        from fct_service_requests f
+        join dim_complaint_type c using (complaint_type_id)
+        group by f.channel, c.complaint_category
+    )
+    select channel, complaint_category
+    from counts
+    qualify row_number() over (partition by channel order by requests desc, complaint_category) = 1

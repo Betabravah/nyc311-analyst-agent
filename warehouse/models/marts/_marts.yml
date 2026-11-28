@@ -1,0 +1,172 @@
+version: 2
+
+# The descriptions in this file are the documentation the analyst agent searches
+# and reads (see src/analyst_agent/catalog.py), so they are written for a reader
+# who has never seen the data.
+
+models:
+  - name: fct_service_requests
+    description: >
+      One row per NYC 311 service request (a complaint or request for service
+      made by a resident). This is the central fact table. Join it to dim_date
+      on created_date, dim_agency on agency_id, dim_complaint_type on
+      complaint_type_id and dim_borough on borough_id.
+    columns:
+      - name: request_id
+        description: Unique identifier of the service request. Primary key.
+        tests: [unique, not_null]
+      - name: created_date
+        description: Calendar date the request was created. Foreign key to dim_date.date_day.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: agency_id
+        description: The city agency responsible for the request. Foreign key to dim_agency.agency_id.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_agency')
+                field: agency_id
+      - name: complaint_type_id
+        description: What the request is about. Foreign key to dim_complaint_type.complaint_type_id.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_complaint_type')
+                field: complaint_type_id
+      - name: borough_id
+        description: Borough where the issue was reported. Foreign key to dim_borough.borough_id.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_borough')
+                field: borough_id
+      - name: created_at
+        description: Timestamp the request was created, in New York local time.
+        tests: [not_null]
+      - name: closed_at
+        description: Timestamp the request was closed, in New York local time. Null if it has not been closed.
+      - name: closed_date
+        description: Calendar date the request was closed. Null if it has not been closed.
+      - name: created_hour
+        description: Hour of day the request was created, 0 to 23, in New York local time.
+      - name: status
+        description: Current status of the request as reported by the city.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Closed', 'In Progress', 'Open', 'Assigned', 'Pending', 'Started', 'Unspecified']
+      - name: is_closed
+        description: True when status is 'Closed'. Use this to separate closed requests from open ones.
+        tests: [not_null]
+      - name: resolution_hours
+        description: >
+          Hours between created_at and closed_at. Null when the request is not
+          closed, and null for the few records whose closed timestamp is earlier
+          than the created timestamp (a data-entry error at the source).
+      - name: channel
+        description: How the request was submitted - ONLINE, PHONE, MOBILE, OTHER or UNKNOWN.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ONLINE', 'PHONE', 'MOBILE', 'OTHER', 'UNKNOWN']
+      - name: descriptor
+        description: >
+          Free-text sub-type that refines the complaint type, for example
+          'Loud Music/Party' under 'Noise - Residential' or 'Blocked Hydrant'
+          under 'Illegal Parking'. Can be null.
+      - name: location_type
+        description: Kind of place the issue is at, for example 'Street/Sidewalk' or 'RESIDENTIAL BUILDING'. Spelling is inconsistent across agencies. Can be null.
+      - name: zip_code
+        description: Five-digit ZIP code of the incident, stored as text. Null when missing or malformed.
+      - name: community_board
+        description: Community district of the incident, for example '12 MANHATTAN'. Null when unspecified.
+      - name: latitude
+        description: Latitude of the incident. Null when the location is unknown.
+      - name: longitude
+        description: Longitude of the incident. Null when the location is unknown.
+
+  - name: dim_date
+    description: One row per calendar day covering every created and closed date in the fact table.
+    columns:
+      - name: date_day
+        description: The calendar date. Primary key.
+        tests: [unique, not_null]
+      - name: year
+        description: Calendar year, for example 2026.
+      - name: month
+        description: Month number, 1 to 12.
+      - name: month_name
+        description: Month name, for example 'July'.
+      - name: month_start
+        description: First day of the month the date falls in.
+      - name: week_start
+        description: Monday of the ISO week the date falls in.
+      - name: day_of_week
+        description: ISO day of week, 1 = Monday to 7 = Sunday.
+      - name: day_name
+        description: Day name, for example 'Saturday'.
+      - name: is_weekend
+        description: True for Saturday and Sunday.
+      - name: season
+        description: Meteorological season - Winter (Dec-Feb), Spring (Mar-May), Summer (Jun-Aug), Fall (Sep-Nov).
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Winter', 'Spring', 'Summer', 'Fall']
+
+  - name: dim_agency
+    description: One row per city agency that handles 311 service requests.
+    columns:
+      - name: agency_id
+        description: Surrogate key. Primary key.
+        tests: [unique, not_null]
+      - name: agency_code
+        description: The agency's acronym, for example 'NYPD', 'HPD', 'DSNY'.
+        tests: [unique, not_null]
+      - name: agency_name
+        description: The agency's full name, for example 'Department of Sanitation'.
+        tests: [not_null]
+
+  - name: dim_complaint_type
+    description: >
+      One row per complaint type, with a broader category. There are roughly
+      200 complaint types and 9 categories.
+    columns:
+      - name: complaint_type_id
+        description: Surrogate key. Primary key.
+        tests: [unique, not_null]
+      - name: complaint_type
+        description: >
+          The city's complaint type, for example 'Illegal Parking',
+          'Noise - Residential' or 'HEAT/HOT WATER'. Capitalization is
+          inconsistent at the source, so match it exactly or case-insensitively.
+        tests: [unique, not_null]
+      - name: complaint_category
+        description: >
+          Broader grouping of complaint types - 'Noise', 'Vehicles & Parking',
+          'Housing & Buildings', 'Streets & Sidewalks', 'Sanitation & Pests',
+          'Water, Sewer & Air', 'Parks & Trees', 'Homelessness' or 'Other'.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Noise', 'Vehicles & Parking', 'Housing & Buildings', 'Streets & Sidewalks', 'Sanitation & Pests', 'Water, Sewer & Air', 'Parks & Trees', 'Homelessness', 'Other']
+
+  - name: dim_borough
+    description: One row per NYC borough, plus an 'Unspecified' row for requests with no borough recorded.
+    columns:
+      - name: borough_id
+        description: Surrogate key. Primary key.
+        tests: [unique, not_null]
+      - name: borough_name
+        description: "'Bronx', 'Brooklyn', 'Manhattan', 'Queens', 'Staten Island' or 'Unspecified'."
+        tests: [unique, not_null]
+      - name: population_2020
+        description: Resident population from the 2020 Census. Null for 'Unspecified'.
